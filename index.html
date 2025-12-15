@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#111111" />
+  <title>Collage PWA</title>
+
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="icon.svg" type="image/svg+xml" />
+
+  <link rel="stylesheet" href="styles.css" />
+
+  <!-- GIF decoder (browser build, pinned version) -->
+  <script src="https://cdn.jsdelivr.net/npm/gifuct-js@1.0.0/dist/gifuct-js.min.js"></script>
+
+  <!-- GIF encoder (pinned version) -->
+  <script src="https://cdn.jsdelivr.net/npm/gif.js.optimized@1.0.1/dist/gif.js"></script>
+</head>
+
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="dot"></div>
+      <div class="title">Collage</div>
+    </div>
+    <div class="top-actions">
+      <button id="btnResetSlot" class="iconBtn" title="Reset slot">Reset</button>
+      <button id="btnMore" class="iconBtn" title="More">More</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <section class="canvasWrap">
+      <canvas id="collageCanvas"></canvas>
+
+      <div id="exportOverlay" class="overlay hidden" aria-hidden="true">
+        <div class="overlayCard">
+          <div class="overlayTitle">Exporting GIF</div>
+          <div class="overlayRow">
+            <div class="progressBar">
+              <div id="progressFill" class="progressFill"></div>
+            </div>
+            <div id="progressText" class="progressText">0%</div>
+          </div>
+          <button id="btnCancelExport" class="btn danger">Cancel</button>
+          <div class="overlayHint">
+            If the encoder is already rendering, cancel might not stop instantly.
+          </div>
+        </div>
+      </div>
+
+      <div id="toast" class="toast hidden"></div>
+    </section>
+
+    <section id="sheet" class="sheet collapsed">
+      <div id="sheetHandle" class="sheetHandle" aria-label="Expand controls">
+        <div class="handlePill"></div>
+      </div>
+
+      <div class="sheetCollapsedRow">
+        <button id="btnAddImages" class="btn primary">Add Images</button>
+        <button id="btnQuickSaveCollapsed" class="btn">Quick Save</button>
+      </div>
+
+      <div class="sheetExpanded">
+        <nav class="tabs" role="tablist">
+          <button class="tabBtn active" data-tab="images" role="tab">Images</button>
+          <button class="tabBtn" data-tab="text" role="tab">Text</button>
+          <button class="tabBtn" data-tab="layout" role="tab">Layout</button>
+          <button class="tabBtn" data-tab="collections" role="tab">Collections</button>
+          <button class="tabBtn" data-tab="export" role="tab">Export</button>
+          <button class="tabBtn" data-tab="help" role="tab">Help</button>
+        </nav>
+
+        <!-- IMAGES TAB -->
+        <section class="tabPanel active" data-panel="images" role="tabpanel">
+          <div class="slotRow" id="slotRowImages"></div>
+
+          <div class="panelBlock">
+            <button id="btnChangeImage" class="btn">Change Image</button>
+          </div>
+
+          <div class="panelBlock split">
+            <button id="btnFlip" class="btn">Flip</button>
+            <button id="btnResetTransforms" class="btn">Reset</button>
+          </div>
+
+          <div class="panelBlock">
+            <div class="labelRow">
+              <div class="label">Rotation</div>
+              <div id="rotationValue" class="value">0°</div>
+            </div>
+            <input id="rotationSlider" class="range" type="range" min="0" max="360" step="1" value="0" />
+          </div>
+
+          <div class="hint">
+            Gestures: 1 finger pan, pinch zoom, 2 finger rotate.
+          </div>
+        </section>
+
+        <!-- TEXT TAB -->
+        <section class="tabPanel" data-panel="text" role="tabpanel">
+          <div class="panelBlock split">
+            <button id="btnAddText" class="btn primary">Add Text</button>
+            <button id="btnRemoveText" class="btn danger" disabled>Remove</button>
+          </div>
+
+          <div class="panelBlock">
+            <div class="label">Text overlays</div>
+            <div id="textList" class="list"></div>
+          </div>
+
+          <div class="panelBlock split">
+            <button id="btnEditText" class="btn" disabled>Edit text</button>
+            <button id="btnToggleTextVisibility" class="btn" disabled>Toggle visibility</button>
+          </div>
+
+          <div class="panelBlock">
+            <div class="label">Font size</div>
+            <select id="fontSizeSelect" class="select">
+              <option>16</option><option>24</option><option>32</option><option>40</option><option>48</option>
+              <option>64</option><option>80</option><option>120</option><option>160</option><option>200</option>
+              <option value="custom">Custom</option>
+            </select>
+          </div>
+
+          <div class="panelBlock">
+            <div class="label">Text color</div>
+            <input id="textColor" type="color" class="color" value="#ffffff" />
+          </div>
+
+          <div class="panelBlock">
+            <div class="split tight">
+              <label class="checkRow">
+                <input id="bgEnabled" type="checkbox" />
+                <span>Background strip</span>
+              </label>
+              <input id="bgColor" type="color" class="color" value="#000000" />
+            </div>
+            <div class="labelRow">
+              <div class="label">Opacity</div>
+              <div id="bgOpacityValue" class="value">60%</div>
+            </div>
+            <input id="bgOpacity" class="range" type="range" min="0" max="100" step="1" value="60" />
+          </div>
+
+          <div class="panelBlock">
+            <label class="checkRow">
+              <input id="fullWidth" type="checkbox" />
+              <span>Full width</span>
+            </label>
+            <div class="hint">
+              Full width: centered, background spans canvas width, drag vertical only.
+            </div>
+          </div>
+        </section>
+
+        <!-- LAYOUT TAB -->
+        <section class="tabPanel" data-panel="layout" role="tabpanel">
+          <div class="panelBlock">
+            <div class="label">Orientation</div>
+            <div class="segmented">
+              <button id="btnHoriz" class="segBtn active">Horizontal</button>
+              <button id="btnVert" class="segBtn">Vertical</button>
+            </div>
+          </div>
+
+          <div class="panelBlock">
+            <div class="label">Ratio</div>
+            <select id="ratioSelect" class="select">
+              <option value="1:1">1:1</option>
+              <option value="16:9">16:9</option>
+              <option value="9:16">9:16</option>
+              <option value="4:5">4:5</option>
+              <option value="21:9">21:9</option>
+              <option value="4:3">4:3</option>
+              <option value="3:4">3:4</option>
+              <option value="2:3">2:3</option>
+              <option value="3:2">3:2</option>
+              <option value="5:4">5:4</option>
+              <option value="free">Free</option>
+            </select>
+          </div>
+
+          <div id="freeRatioRow" class="panelBlock split hidden">
+            <div>
+              <div class="label">W</div>
+              <input id="freeW" class="input" type="number" min="1" step="1" value="1" />
+            </div>
+            <div>
+              <div class="label">H</div>
+              <input id="freeH" class="input" type="number" min="1" step="1" value="1" />
+            </div>
+          </div>
+
+          <div class="panelBlock">
+            <div class="label">Slots</div>
+            <div class="segmented">
+              <button id="btnSlots2" class="segBtn active">2</button>
+              <button id="btnSlots3" class="segBtn">3</button>
+            </div>
+            <div class="hint">
+              Drag the divider lines on the canvas to change slot proportions.
+            </div>
+          </div>
+        </section>
+
+        <!-- COLLECTIONS TAB -->
+        <section class="tabPanel" data-panel="collections" role="tabpanel">
+          <div class="slotRow" id="slotRowCollections"></div>
+
+          <div id="collectionsControls"></div>
+
+          <div class="panelBlock">
+            <button id="btnRandomizeAll" class="btn" disabled>Randomize All</button>
+          </div>
+        </section>
+
+        <!-- EXPORT TAB -->
+        <section class="tabPanel" data-panel="export" role="tabpanel">
+          <div class="panelBlock">
+            <div class="label">Export format</div>
+            <div id="exportHint" class="hintBox">Export as JPEG</div>
+          </div>
+
+          <div class="panelBlock split">
+            <button id="btnQuickSave" class="btn primary">Quick Save</button>
+            <button id="btnSaveAs" class="btn">Save As</button>
+          </div>
+
+          <div class="hint">
+            If any slot contains a GIF: export becomes animated GIF.
+          </div>
+        </section>
+
+        <!-- HELP TAB -->
+        <section class="tabPanel" data-panel="help" role="tabpanel">
+          <div class="helpBlock">
+            <div class="helpTitle">Gestures</div>
+            <ul class="helpList">
+              <li>Tap a slot to select it.</li>
+              <li>1 finger drag: pan.</li>
+              <li>Pinch: zoom.</li>
+              <li>2 finger rotate: rotation (stays synced with slider).</li>
+              <li>Tap text to select, drag to move, double tap to edit.</li>
+            </ul>
+          </div>
+
+          <div class="helpBlock">
+            <div class="helpTitle">GIF behaviour</div>
+            <ul class="helpList">
+              <li>Editor shows the first frame only (still preview).</li>
+              <li>If any slot is a GIF, export becomes animated GIF.</li>
+              <li>The first GIF found provides the timeline (frames and delays).</li>
+              <li>Other slots (including other GIFs) are treated as static during export.</li>
+            </ul>
+          </div>
+
+          <div class="helpBlock">
+            <div class="helpTitle">Privacy</div>
+            <div class="helpText">
+              Everything runs on-device, no uploads.
+            </div>
+          </div>
+        </section>
+      </div>
+    </section>
+  </main>
+
+  <!-- Hidden file inputs -->
+  <input id="fileAdd" type="file" accept="image/*" multiple class="hidden" />
+  <input id="fileReplace" type="file" accept="image/*" class="hidden" />
+  <input id="fileCollection" type="file" accept="image/jpeg,image/png,image/webp,image/gif" multiple class="hidden" />
+
+  <!-- Modal -->
+  <div id="modal" class="modal hidden" aria-hidden="true">
+    <div class="modalCard">
+      <div id="modalTitle" class="modalTitle">Edit text</div>
+      <textarea id="modalTextarea" class="modalTextarea" rows="4"></textarea>
+      <div id="modalBody" class="modalBody hidden"></div>
+      <div class="modalActions">
+        <button id="modalCancel" class="btn">Cancel</button>
+        <button id="modalOk" class="btn primary">OK</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
